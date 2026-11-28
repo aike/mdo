@@ -1,0 +1,58 @@
+name: Release
+
+# バージョンタグ（例: v0.1.0）を push すると、ビルドして GitHub Release に
+# mdv.exe（ポータブル版）とインストーラーを添付する
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check tag matches app version
+        shell: pwsh
+        run: |
+          $version = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          $tag = "${{ github.ref_name }}"
+          if ($tag -ne "v$version") {
+            Write-Error "Tag $tag does not match version $version in src-tauri/tauri.conf.json"
+            exit 1
+          }
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npx tauri build
+
+      - name: Collect artifacts
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force release | Out-Null
+          Copy-Item src-tauri/target/release/mdv.exe release/
+          Copy-Item src-tauri/target/release/bundle/nsis/*-setup.exe release/
+          Get-ChildItem release
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: mdv ${{ github.ref_name }}
+          files: release/*
+          generate_release_notes: true

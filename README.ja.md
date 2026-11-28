@@ -19,7 +19,7 @@ mdv は 1 ウィンドウで 1 ファイルを開きます。タブやフォル�
 
 ## インストール
 
-ビルド成果物から次のどちらかを使います（自分でビルドする方法は後述）。
+[最新のリリース](https://github.com/aike/mdv/releases/latest)から次のどちらかをダウンロードします（自分でビルドする方法は後述）。
 
 | ファイル | 説明 |
 |---|---|
@@ -76,6 +76,20 @@ npx tauri build   # リリース版 exe とインストーラーを作成
 
 - `src-tauri/target/release/mdv.exe`
 - `src-tauri/target/release/bundle/nsis/mdv_x.y.z_x64-setup.exe`
+
+### リリース手順
+
+バージョンタグを push すると、GitHub Actions でビルドされ、`mdv.exe` とインストーラーを添付した GitHub Release が自動で作成されます。
+
+1. `src-tauri/tauri.conf.json` の `version`（あわせて `package.json` / `src-tauri/Cargo.toml`）を更新してコミット
+2. タグを付けて push
+
+   ```sh
+   git tag v0.2.0
+   git push origin v0.2.0
+   ```
+
+タグと `tauri.conf.json` のバージョンが一致しない場合、ワークフローはエラーになります。
 
 ### ディレクトリ構成
 

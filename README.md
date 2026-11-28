@@ -19,7 +19,7 @@ mdv opens one file per window. There are no tabs and no folder explorer: each fi
 
 ## Install
 
-Download one of the following from the build output (or build it yourself, see below):
+Download one of the following from the [latest release](https://github.com/aike/mdv/releases/latest) (or build it yourself, see below):
 
 | File | Description |
 |---|---|
@@ -76,6 +76,20 @@ Output:
 
 - `src-tauri/target/release/mdv.exe`
 - `src-tauri/target/release/bundle/nsis/mdv_x.y.z_x64-setup.exe`
+
+### Release
+
+Pushing a version tag builds mdv on GitHub Actions and publishes a GitHub Release with `mdv.exe` and the installer attached.
+
+1. Update `version` in `src-tauri/tauri.conf.json` (and `package.json` / `src-tauri/Cargo.toml`) and commit.
+2. Tag and push:
+
+   ```sh
+   git tag v0.2.0
+   git push origin v0.2.0
+   ```
+
+The tag must match the version in `tauri.conf.json`, otherwise the workflow fails.
 
 ### Project layout
 
