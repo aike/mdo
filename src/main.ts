@@ -205,6 +205,7 @@ async function readFile(path: string, encoding?: string) {
 /** Load a file into this window */
 async function loadPath(path: string, encoding?: string, keepPosition = false): Promise<boolean> {
   let f: LoadedFile;
+  let exists = true;
   try {
     f = await readFile(path, encoding);
   } catch (e) {
@@ -212,6 +213,7 @@ async function loadPath(path: string, encoding?: string, keepPosition = false): 
       await message(`Could not open the file.\n${path}\n\n${e}`, { title: APP, kind: "error" });
       return false;
     }
+    exists = false;
     f = { text: "", encoding: "UTF-8", bom: false, eol: DEFAULT_EOL, hadErrors: false };
     setStatus("New file (it will be created when you save)", "info", 0);
   }
@@ -227,6 +229,9 @@ async function loadPath(path: string, encoding?: string, keepPosition = false): 
   });
   const mode = modeFor(path);
   editor.load(f.text, mode, mode !== "text", keepPosition);
+  // 既存ファイルを開いたときは Read Only、存在しないパス（新規作成）は Editable。
+  // 再読み込み（keepPosition）では現在の状態を保つ
+  if (!keepPosition) editor.setReadOnly(exists);
   if (f.hadErrors) {
     setStatus(`Some bytes could not be decoded as ${f.encoding}. Try Edit > Encoding > Reopen with Encoding.`, "warn", 0);
   }
@@ -247,10 +252,7 @@ const newWindow = () => void invoke("open_new_instance", { path: null });
 async function openFiles() {
   const picked = await openDialog({
     multiple: true,
-    filters: [
-      { name: "Markdown / Text", extensions: ["md", "markdown", "txt", "log"] },
-      { name: "All Files", extensions: ["*"] },
-    ],
+    filters: [{ name: "All Files", extensions: ["*"] }],
   });
   for (const p of picked ?? []) await openSmart(p);
 }
@@ -263,12 +265,8 @@ async function save(saveAs = false): Promise<boolean> {
   let path = doc.path;
   if (!path || saveAs) {
     path = await saveDialog({
-      defaultPath: doc.path ?? (editor.currentMode === "text" ? "Untitled.txt" : "Untitled.md"),
-      filters: [
-        { name: "Markdown", extensions: ["md"] },
-        { name: "Text", extensions: ["txt"] },
-        { name: "All Files", extensions: ["*"] },
-      ],
+      defaultPath: doc.path ?? (editor.currentMode === "md-live" ? "Untitled.md" : "Untitled.txt"),
+      filters: [{ name: "All Files", extensions: ["*"] }],
     });
     if (!path) return false;
   }
@@ -783,6 +781,7 @@ async function init() {
   if (launch.path) await loadPath(launch.path);
   else {
     editor.load("", modeFor(null), true);
+    editor.setReadOnly(false); // Untitled は常に Editable
     updateChrome();
   }
   await bindTauri();

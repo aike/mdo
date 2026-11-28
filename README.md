@@ -4,7 +4,8 @@
 
 A simple text viewer you can also edit — for Windows and macOS.
 
-mdo opens one file per window. There are no tabs and no folder explorer: each file you open gets its own lightweight window. Markdown files are shown as a rendered preview that you can edit in place.
+mdo — Markdown opener — opens one file per window. There are no tabs and no folder explorer: each file you open gets its own lightweight window. Markdown files are shown as a rendered preview that you can edit in place.
+It's meant to be just right: simpler than a text editor, more useful than a Markdown viewer.
 
 ## Features
 
