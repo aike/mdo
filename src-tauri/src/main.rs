@@ -5,9 +5,10 @@ mod file_watch;
 mod settings;
 
 use std::path::PathBuf;
+use std::sync::Mutex;
 use tauri_plugin_window_state::StateFlags;
 
-const CASCADE_ENV: &str = "MDV_CASCADE";
+const CASCADE_ENV: &str = "MDO_CASCADE";
 
 #[derive(serde::Serialize, Clone)]
 struct LaunchInfo {
@@ -17,9 +18,25 @@ struct LaunchInfo {
     cascade: bool,
 }
 
+/// macOS では Finder 等からのファイルオープンが起動引数ではなく
+/// Apple Event（RunEvent::Opened）で届く。フロントの準備前に届いた分を溜めておく。
+#[derive(Default)]
+struct PendingOpens {
+    ready: bool,
+    paths: Vec<String>,
+}
+
 #[tauri::command]
 fn launch_info(state: tauri::State<LaunchInfo>) -> LaunchInfo {
     state.inner().clone()
+}
+
+/// フロントの準備完了を通知し、それまでに届いたファイルオープン要求を受け取る
+#[tauri::command]
+fn take_pending_opens(state: tauri::State<Mutex<PendingOpens>>) -> Vec<String> {
+    let mut s = state.lock().unwrap();
+    s.ready = true;
+    std::mem::take(&mut s.paths)
 }
 
 /// 自分自身を別プロセスとして起動する（1ウィンドウ = 1ファイル）
@@ -36,6 +53,7 @@ fn open_new_instance(path: Option<String>) -> Result<(), String> {
 }
 
 fn main() {
+    // macOS の古い Finder 起動では -psn_... が付くため '-' 始まりは無視する
     let initial = std::env::args_os()
         .skip(1)
         .find(|a| !a.to_string_lossy().starts_with('-'))
@@ -43,7 +61,7 @@ fn main() {
         .map(|p| std::path::absolute(&p).unwrap_or(p))
         .map(|p| p.to_string_lossy().into_owned());
 
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_clipboard_manager::init())
@@ -57,6 +75,7 @@ fn main() {
             path: initial,
             cascade: std::env::var_os(CASCADE_ENV).is_some(),
         })
+        .manage(Mutex::new(PendingOpens::default()))
         .manage(file_watch::FileWatch::default())
         .setup(|app| {
             settings::start_watch(app.handle())?;
@@ -64,6 +83,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             launch_info,
+            take_pending_opens,
             open_new_instance,
             file_io::read_text_file,
             file_io::write_text_file,
@@ -71,6 +91,51 @@ fn main() {
             settings::get_settings,
             settings::set_theme,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running mdv");
+        .build(tauri::generate_context!())
+        .expect("error while building mdo");
+
+    app.run(|_app, _event| {
+        #[cfg(target_os = "macos")]
+        macos::handle_run_event(_app, _event);
+    });
+}
+
+#[cfg(target_os = "macos")]
+mod macos {
+    use super::PendingOpens;
+    use std::sync::Mutex;
+    use tauri::{AppHandle, Emitter, Manager, RunEvent};
+
+    pub fn handle_run_event(app: &AppHandle, event: RunEvent) {
+        match event {
+            // Finder の「このアプリケーションで開く」やドックへのドロップ
+            RunEvent::Opened { urls } => {
+                let paths: Vec<String> = urls
+                    .iter()
+                    .filter_map(|u| u.to_file_path().ok())
+                    .map(|p| p.to_string_lossy().into_owned())
+                    .collect();
+                if paths.is_empty() {
+                    return;
+                }
+                let state = app.state::<Mutex<PendingOpens>>();
+                let mut s = state.lock().unwrap();
+                if s.ready {
+                    drop(s);
+                    let _ = app.emit("open-files", paths);
+                } else {
+                    s.paths.extend(paths);
+                }
+            }
+            // Cmd+Q（アプリメニューの Quit）: いきなり終了せず、ウィンドウを閉じる処理
+            // （未保存確認）を通す。ウィンドウが閉じれば改めて終了する。
+            RunEvent::ExitRequested { code: None, api, .. } => {
+                if let Some(w) = app.get_webview_window("main") {
+                    api.prevent_exit();
+                    let _ = w.close();
+                }
+            }
+            _ => {}
+        }
+    }
 }

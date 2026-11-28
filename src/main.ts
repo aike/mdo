@@ -14,6 +14,7 @@ import { Editor, Mode } from "./editor";
 import { findHeading } from "./livePreview";
 import { MenuItem, Menus } from "./menu";
 import { closeModal, h, isModalOpen, showModal } from "./modal";
+import { DEFAULT_EOL, formatAccel, IS_MAC, IS_WIN } from "./platform";
 import licenseText from "../LICENSE?raw";
 import iconUrl from "../src-tauri/icons/128x128.png";
 
@@ -23,7 +24,7 @@ interface LoadedFile { text: string; encoding: string; bom: boolean; eol: Eol; h
 interface Settings { theme: Theme | null }
 interface LaunchInfo { path: string | null; cascade: boolean }
 
-const APP = "mdv";
+const APP = "mdo";
 const win = getCurrentWindow();
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -31,7 +32,7 @@ const doc = {
   path: null as string | null,
   encoding: "UTF-8",
   bom: false,
-  eol: "CRLF" as Eol,
+  eol: DEFAULT_EOL as Eol,
   /** Content as last loaded/saved (for dirty detection) */
   savedText: "",
   /** Content last seen on disk (for external change detection) */
@@ -51,16 +52,18 @@ const MD_RE = /\.(md|markdown|mdown|mkdn|mkd|mdx)$/i;
 const TEXT_RE = /\.(md|markdown|mdown|mkdn|mkd|mdx|txt|text|log|csv|tsv|json|ya?ml|toml|ini|cfg|conf|xml|html?|css|js|ts|rs|py|sh|ps1|bat|cmd)$/i;
 const fileName = (p: string) => p.split(/[\\/]/).pop() ?? p;
 const dirName = (p: string) => p.replace(/[\\/][^\\/]*$/, "");
-const isAbsolute = (p: string) => /^[a-zA-Z]:[\\/]/.test(p) || /^[\\/]{2}/.test(p);
+const isAbsolute = (p: string) =>
+  IS_WIN ? /^[a-zA-Z]:[\\/]/.test(p) || /^[\\/]{2}/.test(p) : p.startsWith("/");
 
 function normalizePath(p: string): string {
-  const unc = /^[\\/]{2}/.test(p);
+  const unc = IS_WIN && /^[\\/]{2}/.test(p);
   const out: string[] = [];
-  for (const part of p.split(/[\\/]+/)) {
+  for (const part of p.split(IS_WIN ? /[\\/]+/ : /\/+/)) {
     if (part === "" || part === ".") continue;
-    if (part === "..") out.length > 1 && out.pop();
+    if (part === "..") (IS_WIN ? out.length > 1 : out.length > 0) && out.pop();
     else out.push(part);
   }
+  if (!IS_WIN) return "/" + out.join("/");
   return (unc ? "\\\\" : "") + out.join("\\");
 }
 
@@ -68,17 +71,19 @@ function resolveLocal(href: string): string | null {
   let p = href;
   try { p = decodeURI(p); } catch { /* keep as is */ }
   p = p.replace(/[?#].*$/, "");
-  if (/^file:\/\/\//i.test(p)) p = p.slice(8);
+  // file:///C:/x (Windows) / file:///Users/x (macOS)
+  if (/^file:\/\/\//i.test(p)) p = IS_WIN ? p.slice(8) : p.slice(7);
   if (!p) return null;
   if (!isAbsolute(p)) {
     if (!doc.path) return null;
-    p = dirName(doc.path) + "\\" + p;
+    p = dirName(doc.path) + (IS_WIN ? "\\" : "/") + p;
   }
   return normalizePath(p);
 }
 
 const modeFor = (path: string | null): Mode =>
-  path && !MD_RE.test(path) ? "text" : preferSource ? "md-source" : "md-live";
+  // ファイル指定なし（New Window / exe を直接起動）は常に Source モード
+  !path ? "md-source" : !MD_RE.test(path) ? "text" : preferSource ? "md-source" : "md-live";
 const isDirty = () => doc.textDirty || doc.metaDirty;
 const displayName = () => (doc.path ? fileName(doc.path) : "Untitled");
 
@@ -172,7 +177,12 @@ function updateChrome() {
   const zb = $("st-zoom");
   zb.hidden = Math.abs(zoom - 1) < 0.001;
   zb.textContent = `${Math.round(zoom * 100)}%`;
-  $("btn-theme").title = `Switch to ${isDarkTheme() ? "Light" : "Dark"} Theme (Ctrl+Shift+L)`;
+  $("btn-theme").title = `Switch to ${isDarkTheme() ? "Light" : "Dark"} Theme (${formatAccel("Ctrl+Shift+L")})`;
+  const ro = $("btn-readonly");
+  ro.classList.toggle("active", editor.readOnly);
+  ro.setAttribute("aria-pressed", String(editor.readOnly));
+  ro.title = editor.readOnly ? "Read only — click to allow editing" : "Editable — click to make read only";
+  $("readonly-label").textContent = editor.readOnly ? "Read Only" : "Editable";
   updatePosition();
 }
 
@@ -202,7 +212,7 @@ async function loadPath(path: string, encoding?: string, keepPosition = false): 
       await message(`Could not open the file.\n${path}\n\n${e}`, { title: APP, kind: "error" });
       return false;
     }
-    f = { text: "", encoding: "UTF-8", bom: false, eol: "CRLF", hadErrors: false };
+    f = { text: "", encoding: "UTF-8", bom: false, eol: DEFAULT_EOL, hadErrors: false };
     setStatus("New file (it will be created when you save)", "info", 0);
   }
   Object.assign(doc, {
@@ -218,7 +228,7 @@ async function loadPath(path: string, encoding?: string, keepPosition = false): 
   const mode = modeFor(path);
   editor.load(f.text, mode, mode !== "text", keepPosition);
   if (f.hadErrors) {
-    setStatus(`Some bytes could not be decoded as ${f.encoding}. Try Encoding > Reopen with Encoding.`, "warn", 0);
+    setStatus(`Some bytes could not be decoded as ${f.encoding}. Try Edit > Encoding > Reopen with Encoding.`, "warn", 0);
   }
   invoke("watch_file", { path }).catch((e) => setStatus(`Could not watch the file: ${e}`, "warn"));
   updateChrome();
@@ -246,6 +256,10 @@ async function openFiles() {
 }
 
 async function save(saveAs = false): Promise<boolean> {
+  if (editor.readOnly && !saveAs) {
+    setStatus("Read Only mode: Save is disabled (use Save As to save a copy)", "warn");
+    return false;
+  }
   let path = doc.path;
   if (!path || saveAs) {
     path = await saveDialog({
@@ -332,7 +346,7 @@ async function checkExternalChange() {
     doc.diskText = f.text;
     if (!isDirty()) {
       await loadPath(doc.path, doc.encoding, true);
-      setStatus("Reloaded because the file was changed outside mdv");
+      setStatus("Reloaded because the file was changed outside mdo");
       return;
     }
     const ok = await ask(
@@ -358,6 +372,7 @@ async function copy() {
 }
 
 async function cut() {
+  if (editor.readOnly) return;
   const text = selectedText();
   if (!text) return;
   await writeText(text);
@@ -365,6 +380,7 @@ async function cut() {
 }
 
 async function paste() {
+  if (editor.readOnly) return;
   const text = await readText().catch(() => "");
   if (!text) return;
   view.dispatch({ ...view.state.replaceSelection(text), userEvent: "input.paste", scrollIntoView: true });
@@ -410,6 +426,12 @@ function setMdMode(mode: Mode) {
 }
 
 const toggleMdMode = () => setMdMode(editor.currentMode === "md-live" ? "md-source" : "md-live");
+
+function toggleReadOnly() {
+  editor.setReadOnly(!editor.readOnly);
+  updateChrome();
+  view.focus();
+}
 
 function toggleWrap() {
   editor.setWrap(!editor.wrapping);
@@ -474,7 +496,7 @@ const SHORTCUTS: [string, [string, string][]][] = [
   ]],
   ["Edit", [
     ["Ctrl+F", "Find"],
-    ["Ctrl+H", "Replace"],
+    [IS_MAC ? "Ctrl+Alt+F" : "Ctrl+H", "Replace"],
     ["F3 / Shift+F3", "Find Next / Previous"],
     ["Ctrl+G", "Go to Line"],
   ]],
@@ -484,7 +506,7 @@ const SHORTCUTS: [string, [string, string][]][] = [
     ["Ctrl+= / Ctrl+- / Ctrl+0", "Zoom In / Out / Reset"],
     ["Ctrl+Shift+L", "Toggle Dark Theme"],
   ]],
-  ["Menus", [["Alt+F / E / V / N / H", "Open File / Edit / View / Encoding / Help"]]],
+  ["Menus", [["Alt+F / E / V / H", "Open File / Edit / View / Help"]]],
 ];
 
 function showShortcuts() {
@@ -499,7 +521,7 @@ function showShortcuts() {
     for (const [keys, desc] of rows) {
       const row = h("tr");
       const k = h("td");
-      keys.split(" / ").forEach((key, i) => {
+      formatAccel(keys).split(" / ").forEach((key, i) => {
         if (i) k.append(" / ");
         k.appendChild(h("kbd", undefined, key));
       });
@@ -509,7 +531,7 @@ function showShortcuts() {
   }
   body.append(
     table,
-    h("div", "shortcuts-note", "In the preview, click a link to open it (Ctrl+click on lines showing the source). Click a table to edit its source."),
+    h("div", "shortcuts-note", `In the preview, click a link to open it (${IS_MAC ? "⌘" : "Ctrl+"}click on lines showing the source). Click a table to edit its source.`),
   );
   void showModal("Keyboard Shortcuts", body, { wide: true }).then(() => view.focus());
 }
@@ -522,7 +544,7 @@ async function showAbout() {
   icon.src = iconUrl;
   icon.alt = "";
   const names = h("div");
-  names.append(h("div", "about-name", "mdv"), h("div", "about-version", `Version ${version}`));
+  names.append(h("div", "about-name", "mdo"), h("div", "about-version", `Version ${version}`));
   head.append(icon, names);
   const copyright = licenseText.match(/^Copyright .*$/m)?.[0] ?? "";
   body.append(
@@ -530,7 +552,7 @@ async function showAbout() {
     h("div", undefined, "A simple text viewer you can also edit."),
     h("div", "about-copy", copyright),
   );
-  await showModal("About mdv", body);
+  await showModal("About mdo", body);
   view.focus();
 }
 
@@ -544,7 +566,7 @@ const menus = new Menus(
         { label: "New Window", accel: "Ctrl+N", action: newWindow },
         { label: "Open...", accel: "Ctrl+O", action: () => void openFiles() },
         "separator",
-        { label: "Save", accel: "Ctrl+S", action: () => void save() },
+        { label: "Save", accel: "Ctrl+S", disabled: editor.readOnly, action: () => void save() },
         { label: "Save As...", accel: "Ctrl+Shift+S", action: () => void save(true) },
         "separator",
         { label: "Reload from Disk", accel: "F5", disabled: !doc.path, action: () => void reloadFromDisk(doc.encoding) },
@@ -558,20 +580,30 @@ const menus = new Menus(
       items: () => {
         const hasSel = view.state.selection.ranges.some((r) => !r.empty);
         return [
-          { label: "Undo", accel: "Ctrl+Z", action: () => undo(view) },
-          { label: "Redo", accel: "Ctrl+Y", action: () => redo(view) },
+          { label: "Undo", accel: "Ctrl+Z", disabled: editor.readOnly, action: () => undo(view) },
+          { label: "Redo", accel: IS_MAC ? "Ctrl+Shift+Z" : "Ctrl+Y", disabled: editor.readOnly, action: () => redo(view) },
           "separator",
-          { label: "Cut", accel: "Ctrl+X", disabled: !hasSel, action: () => void cut() },
+          { label: "Cut", accel: "Ctrl+X", disabled: !hasSel || editor.readOnly, action: () => void cut() },
           { label: "Copy", accel: "Ctrl+C", disabled: !hasSel, action: () => void copy() },
-          { label: "Paste", accel: "Ctrl+V", action: () => void paste() },
+          { label: "Paste", accel: "Ctrl+V", disabled: editor.readOnly, action: () => void paste() },
           "separator",
           { label: "Select All", accel: "Ctrl+A", action: () => selectAll(view) },
           "separator",
           { label: "Find...", accel: "Ctrl+F", action: () => openSearchPanel(view) },
-          { label: "Replace...", accel: "Ctrl+H", action: openReplace },
+          { label: "Replace...", accel: IS_MAC ? "Ctrl+Alt+F" : "Ctrl+H", disabled: editor.readOnly, action: openReplace },
           { label: "Find Next", accel: "F3", action: () => findNext(view) },
           { label: "Find Previous", accel: "Shift+F3", action: () => findPrevious(view) },
           { label: "Go to Line...", accel: "Ctrl+G", action: () => gotoLine(view) },
+          "separator",
+          {
+            label: "Encoding",
+            submenu: [
+              { label: "Reopen with Encoding", submenu: reopenItems() },
+              { label: "Save with Encoding", submenu: saveEncodingItems() },
+              "separator",
+              { label: "Line Endings", submenu: eolItems() },
+            ],
+          },
         ];
       },
     },
@@ -584,6 +616,8 @@ const menus = new Menus(
           { label: "Preview", accel: "Ctrl+E", checked: editor.currentMode === "md-live", disabled: text, action: () => setMdMode("md-live") },
           { label: "Source", accel: "Ctrl+E", checked: editor.currentMode === "md-source", disabled: text, action: () => setMdMode("md-source") },
           "separator",
+          { label: "Read Only", checked: editor.readOnly, action: toggleReadOnly },
+          "separator",
           { label: "Word Wrap", accel: "Alt+Z", checked: editor.wrapping, action: toggleWrap },
           "separator",
           { label: "Zoom In", accel: "Ctrl+=", action: () => setZoom(zoom + 0.1) },
@@ -595,22 +629,12 @@ const menus = new Menus(
       },
     },
     {
-      label: "Encoding",
-      mnemonic: "n",
-      items: () => [
-        { label: "Reopen with Encoding", submenu: reopenItems() },
-        { label: "Save with Encoding", submenu: saveEncodingItems() },
-        "separator",
-        { label: "Line Endings", submenu: eolItems() },
-      ],
-    },
-    {
       label: "Help",
       mnemonic: "h",
       items: () => [
         { label: "Keyboard Shortcuts", action: showShortcuts },
         "separator",
-        { label: "About mdv", action: () => void showAbout() },
+        { label: "About mdo", action: () => void showAbout() },
       ],
     },
   ],
@@ -623,6 +647,12 @@ function bindUi() {
   $("btn-preview").addEventListener("click", () => setMdMode("md-live"));
   $("btn-source").addEventListener("click", () => setMdMode("md-source"));
   $("btn-theme").addEventListener("click", () => void toggleTheme());
+  $("btn-readonly").addEventListener("click", toggleReadOnly);
+  // ツールチップのショートカット表記を OS に合わせる
+  $("btn-preview").title = `Live Preview (${formatAccel("Ctrl+E")})`;
+  $("btn-source").title = `Source (${formatAccel("Ctrl+E")})`;
+  $("st-zoom").title = `Reset Zoom (${formatAccel("Ctrl+0")})`;
+  $("st-wrap").title = `Toggle Word Wrap (${formatAccel("Alt+Z")})`;
   $("st-wrap").addEventListener("click", toggleWrap);
   $("st-zoom").addEventListener("click", () => setZoom(1));
   $("st-eol").addEventListener("click", (e) => menus.popup(eolItems(), e.currentTarget as HTMLElement));
@@ -646,7 +676,7 @@ function bindUi() {
         if (e.key === "Escape" || e.key === "Enter") {
           e.preventDefault();
           closeModal();
-        } else if (e.key !== "Tab" && !(e.ctrlKey && e.key.toLowerCase() === "c")) {
+        } else if (e.key !== "Tab" && !((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c")) {
           e.preventDefault();
         }
         e.stopPropagation();
@@ -661,8 +691,11 @@ function bindUi() {
       }
       const mod = e.ctrlKey || e.metaKey;
       const k = e.key.toLowerCase();
+      // Alt(Option) 併用時、macOS では e.key が特殊文字（Option+Z → Ω）になるため物理キーで判定
+      const code = e.code.startsWith("Key") ? e.code.slice(3).toLowerCase() : k;
       let handled = true;
-      if (e.altKey && !mod && !e.shiftKey && menus.matchMnemonic(k) >= 0) menus.openTop(menus.matchMnemonic(k), true);
+      if (e.altKey && !mod && !e.shiftKey && menus.matchMnemonic(code) >= 0) menus.openTop(menus.matchMnemonic(code), true);
+      else if (mod && e.altKey && code === "f") openReplace(); // macOS: ⌥⌘F
       else if (mod && k === "s") void save(e.shiftKey);
       else if (mod && !e.shiftKey && k === "o") void openFiles();
       else if (mod && !e.shiftKey && k === "n") newWindow();
@@ -670,12 +703,12 @@ function bindUi() {
       else if (mod && e.shiftKey && k === "l") void toggleTheme();
       else if (mod && !e.shiftKey && k === "e") toggleMdMode();
       else if (mod && !e.shiftKey && k === "f") openSearchPanel(view);
-      else if (mod && !e.shiftKey && k === "h") openReplace();
+      else if (mod && !e.shiftKey && k === "h" && !IS_MAC) openReplace(); // macOS の ⌘H はアプリを隠す
       else if (mod && !e.shiftKey && k === "g") gotoLine(view);
       else if (mod && (k === "=" || k === "+" || k === ";")) setZoom(zoom + 0.1);
       else if (mod && k === "-") setZoom(zoom - 0.1);
       else if (mod && k === "0") setZoom(1);
-      else if (e.altKey && !mod && k === "z") toggleWrap();
+      else if (e.altKey && !mod && code === "z") toggleWrap();
       else if (e.key === "F5") void reloadFromDisk(doc.encoding);
       // Disable WebView default shortcuts (reload, print, etc.)
       else if (mod && ["r", "p", "j", "u"].includes(k)) {}
@@ -717,12 +750,18 @@ async function bindTauri() {
     clearTimeout(changeTimer);
     changeTimer = window.setTimeout(() => void checkExternalChange(), 300);
   });
+  // macOS: Finder の「このアプリケーションで開く」等（Rust 側 RunEvent::Opened から届く）
+  await listen<string[]>("open-files", async (e) => {
+    for (const p of e.payload) await openSmart(p);
+  });
+  for (const p of await invoke<string[]>("take_pending_opens")) await openSmart(p);
   await getCurrentWebview().onDragDropEvent(async (e) => {
     if (e.payload.type !== "drop") return;
     for (const p of e.payload.paths) await openSmart(p);
   });
   await win.onCloseRequested(async (e) => {
-    if (!isDirty()) return;
+    // Read Only モードでは変更があっても保存確認をしない
+    if (!isDirty() || editor.readOnly) return;
     const r = await message(`Do you want to save the changes to ${displayName()}?`, {
       title: APP,
       kind: "warning",
@@ -742,7 +781,10 @@ async function init() {
   applyTheme(settings.theme);
   const launch = await invoke<LaunchInfo>("launch_info");
   if (launch.path) await loadPath(launch.path);
-  else updateChrome();
+  else {
+    editor.load("", modeFor(null), true);
+    updateChrome();
+  }
   await bindTauri();
   if (launch.cascade) {
     const pos = await win.outerPosition();

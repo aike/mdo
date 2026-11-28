@@ -2207,7 +2207,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "mdv"
+name = "mdo"
 version = "0.1.0"
 dependencies = [
  "chardetng",

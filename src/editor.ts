@@ -62,6 +62,10 @@ function modeExtensions(mode: Mode): Extension {
   }
 }
 
+/** 読み取り専用: 編集不可（選択・コピー・検索は可）、キャレットは CSS で非表示 */
+const readOnlyExtensions = (readOnly: boolean): Extension =>
+  readOnly ? [EditorState.readOnly.of(true), EditorView.editorAttributes.of({ class: "cm-readonly" })] : [];
+
 export interface EditorOptions {
   parent: HTMLElement;
   host: PreviewHost;
@@ -73,9 +77,11 @@ export class Editor {
   private mode = new Compartment();
   private wrap = new Compartment();
   private hostComp = new Compartment();
+  private readOnlyComp = new Compartment();
   private opts: EditorOptions;
   currentMode: Mode = "md-live";
   wrapping = true;
+  readOnly = false;
 
   constructor(opts: EditorOptions) {
     this.opts = opts;
@@ -101,6 +107,7 @@ export class Editor {
         this.hostComp.of(previewHost.of(this.opts.host)),
         this.mode.of(modeExtensions(mode)),
         this.wrap.of(wrap ? EditorView.lineWrapping : []),
+        this.readOnlyComp.of(readOnlyExtensions(this.readOnly)),
         EditorView.updateListener.of(this.opts.onUpdate),
       ],
     });
@@ -130,6 +137,11 @@ export class Editor {
     this.view.dispatch({
       effects: [this.mode.reconfigure(modeExtensions(mode)), EditorView.scrollIntoView(top, { y: "start" })],
     });
+  }
+
+  setReadOnly(readOnly: boolean) {
+    this.readOnly = readOnly;
+    this.view.dispatch({ effects: this.readOnlyComp.reconfigure(readOnlyExtensions(readOnly)) });
   }
 
   setWrap(wrap: boolean) {

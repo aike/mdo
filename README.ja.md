@@ -1,10 +1,10 @@
-# mdv
+# mdo
 
 [English](README.md) | **日本語**
 
-編集もできるシンプルなテキストビューワー（Windows 用）。
+編集もできるシンプルなテキストビューワー（Windows / macOS 用）。
 
-mdv は 1 ウィンドウで 1 ファイルを開きます。タブやフォルダのエクスプローラー表示はなく、ファイルを開くたびに軽量なウィンドウが起動します。Markdown ファイルはプレビュー表示のまま、その場で編集できます。
+mdo は 1 ウィンドウで 1 ファイルを開きます。タブやフォルダのエクスプローラー表示はなく、ファイルを開くたびに軽量なウィンドウが起動します。Markdown ファイルはプレビュー表示のまま、その場で編集できます。
 
 ## 特長
 
@@ -19,24 +19,28 @@ mdv は 1 ウィンドウで 1 ファイルを開きます。タブやフォル�
 
 ## インストール
 
-[最新のリリース](https://github.com/aike/mdv/releases/latest)から次のどちらかをダウンロードします（自分でビルドする方法は後述）。
+[最新のリリース](https://github.com/aike/mdo/releases/latest)から次のどちらかをダウンロードします（自分でビルドする方法は後述）。
 
 | ファイル | 説明 |
 |---|---|
-| `mdv.exe` | ポータブル版。好きな場所に置いてそのまま実行できます。 |
-| `mdv_x.y.z_x64-setup.exe` | インストーラー。`.md` / `.txt` の「プログラムから開く」に登録されます。 |
+| `mdo.exe` | ポータブル版。好きな場所に置いてそのまま実行できます。 |
+| `mdo_x.y.z_x64-setup.exe` | インストーラー。`.md` / `.txt` の「プログラムから開く」に登録されます。 |
 
 Microsoft Edge WebView2 ランタイムが必要です（Windows 11 には標準で入っています）。
+
+macOS 版は現在配布していません。自分で `mdo.app` をビルドしてください（[macOS でのビルド](#macos-でのビルド)を参照）。
 
 ## 使い方
 
 ```
-mdv.exe [ファイル]
+mdo.exe [ファイル]
 ```
 
-ウィンドウへのドラッグ＆ドロップや、エクスプローラーで `.md` ファイルを mdv に関連付けて開くこともできます。
+ウィンドウへのドラッグ＆ドロップや、エクスプローラー（macOS では Finder）で `.md` ファイルを mdo に関連付けて開くこともできます。
 
 ### キーボードショートカット
+
+macOS では `Ctrl` の代わりに `⌘`、`Alt` の代わりに `⌥` を使います。置換は macOS では `⌥⌘F` です。
 
 | キー | 動作 |
 |---|---|
@@ -52,13 +56,15 @@ mdv.exe [ファイル]
 | `Alt+Z` | 折り返しの切替 |
 | `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | 拡大 / 縮小 / リセット |
 | `Ctrl+Shift+L` | ダークテーマの切替 |
-| `Alt+F` / `E` / `V` / `N` / `H` | メニューを開く |
+| `Alt+F` / `E` / `V` / `H` | メニューを開く |
 
 プレビュー中のリンクはクリックで開きます（記法が表示されている行では `Ctrl+クリック`）。表はクリックするとソース編集になります。
 
-設定は `%APPDATA%\app.mdv.editor\` に保存されます。
+設定は `%APPDATA%\app.mdo.editor\`（Windows）または `~/Library/Application Support/app.mdo.editor/`（macOS）に保存されます。
 
 ## ビルド
+
+### Windows でのビルド
 
 必要なもの:
 
@@ -74,12 +80,41 @@ npx tauri build   # リリース版 exe とインストーラーを作成
 
 出力先:
 
-- `src-tauri/target/release/mdv.exe`
-- `src-tauri/target/release/bundle/nsis/mdv_x.y.z_x64-setup.exe`
+- `src-tauri/target/release/mdo.exe`
+- `src-tauri/target/release/bundle/nsis/mdo_x.y.z_x64-setup.exe`
+
+### macOS でのビルド
+
+必要なもの:
+
+- macOS 10.15 以降
+- Xcode Command Line Tools（`xcode-select --install`）
+- [Node.js](https://nodejs.org/)（LTS）
+- [Rust](https://rustup.rs/)
+
+```sh
+npm install
+npx tauri dev     # 開発モードで起動
+npx tauri build   # mdo.app と .dmg を作成
+```
+
+出力先:
+
+- `src-tauri/target/release/bundle/macos/mdo.app`
+- `src-tauri/target/release/bundle/dmg/mdo_x.y.z_aarch64.dmg`（Intel Mac では `x64`）
+
+Apple Silicon と Intel の両方で動くユニバーサルバイナリを作る場合:
+
+```sh
+rustup target add aarch64-apple-darwin x86_64-apple-darwin
+npx tauri build --target universal-apple-darwin
+```
+
+アプリはコード署名されていません。macOS に開くのを拒否された場合は、`mdo.app` を右クリックして「開く」を選ぶか、`xattr -cr /Applications/mdo.app` を実行してください。
 
 ### リリース手順
 
-バージョンタグを push すると、GitHub Actions でビルドされ、`mdv.exe` とインストーラーを添付した GitHub Release が自動で作成されます。
+バージョンタグを push すると、GitHub Actions でビルドされ、`mdo.exe` とインストーラーを添付した GitHub Release が自動で作成されます。
 
 1. `src-tauri/tauri.conf.json` の `version`（あわせて `package.json` / `src-tauri/Cargo.toml`）を更新してコミット
 2. タグを付けて push
@@ -99,9 +134,11 @@ npx tauri build   # リリース版 exe とインストーラーを作成
 | `src/livePreview.ts` | Markdown ライブプレビュー（CodeMirror のデコレーション） |
 | `src/editor.ts` | CodeMirror の設定と表示モード |
 | `src/menu.ts` | メニューバー / ポップアップメニュー |
+| `src/platform.ts` | OS ごとの差異（パス、改行コード、ショートカット表記） |
 | `src-tauri/src/file_io.rs` | ファイルの読み書き、文字コード判定 |
 | `src-tauri/src/settings.rs` | 設定ファイルとウィンドウ間のテーマ同期 |
 | `src-tauri/src/file_watch.rs` | 外部変更の検知 |
+| `src-tauri/tauri.windows.conf.json` / `tauri.macos.conf.json` | OS ごとのバンドル設定 |
 
 ## ライセンス
 

@@ -1,10 +1,10 @@
-# mdv
+# mdo
 
 **English** | [日本語](README.ja.md)
 
-A simple text viewer you can also edit — for Windows.
+A simple text viewer you can also edit — for Windows and macOS.
 
-mdv opens one file per window. There are no tabs and no folder explorer: each file you open gets its own lightweight window. Markdown files are shown as a rendered preview that you can edit in place.
+mdo opens one file per window. There are no tabs and no folder explorer: each file you open gets its own lightweight window. Markdown files are shown as a rendered preview that you can edit in place.
 
 ## Features
 
@@ -19,24 +19,28 @@ mdv opens one file per window. There are no tabs and no folder explorer: each fi
 
 ## Install
 
-Download one of the following from the [latest release](https://github.com/aike/mdv/releases/latest) (or build it yourself, see below):
+Download one of the following from the [latest release](https://github.com/aike/mdo/releases/latest) (or build it yourself, see below):
 
 | File | Description |
 |---|---|
-| `mdv.exe` | Portable executable. Put it anywhere and run. |
-| `mdv_x.y.z_x64-setup.exe` | Installer. Registers mdv in "Open with" for `.md` / `.txt`. |
+| `mdo.exe` | Portable executable. Put it anywhere and run. |
+| `mdo_x.y.z_x64-setup.exe` | Installer. Registers mdo in "Open with" for `.md` / `.txt`. |
 
 Requires the Microsoft Edge WebView2 Runtime, which is preinstalled on Windows 11.
+
+macOS builds are not published yet; build `mdo.app` yourself (see [Build on macOS](#build-on-macos)).
 
 ## Usage
 
 ```
-mdv.exe [file]
+mdo.exe [file]
 ```
 
-You can also drag and drop files onto the window, or associate `.md` files with mdv in Explorer.
+You can also drag and drop files onto the window, or associate `.md` files with mdo in Explorer (Finder on macOS).
 
 ### Keyboard shortcuts
+
+On macOS, use `⌘` instead of `Ctrl` and `⌥` instead of `Alt`. Replace is `⌥⌘F` on macOS.
 
 | Key | Action |
 |---|---|
@@ -52,13 +56,15 @@ You can also drag and drop files onto the window, or associate `.md` files with 
 | `Alt+Z` | Toggle word wrap |
 | `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Zoom in / out / reset |
 | `Ctrl+Shift+L` | Toggle dark theme |
-| `Alt+F` / `E` / `V` / `N` / `H` | Open menus |
+| `Alt+F` / `E` / `V` / `H` | Open menus |
 
 In the preview, click a link to open it (`Ctrl+click` on lines showing the source). Click a table to edit its source.
 
-Settings are stored in `%APPDATA%\app.mdv.editor\`.
+Settings are stored in `%APPDATA%\app.mdo.editor\` (Windows) or `~/Library/Application Support/app.mdo.editor/` (macOS).
 
 ## Build
+
+### Build on Windows
 
 Requirements:
 
@@ -74,12 +80,41 @@ npx tauri build   # build release exe and installer
 
 Output:
 
-- `src-tauri/target/release/mdv.exe`
-- `src-tauri/target/release/bundle/nsis/mdv_x.y.z_x64-setup.exe`
+- `src-tauri/target/release/mdo.exe`
+- `src-tauri/target/release/bundle/nsis/mdo_x.y.z_x64-setup.exe`
+
+### Build on macOS
+
+Requirements:
+
+- macOS 10.15 or later
+- Xcode Command Line Tools (`xcode-select --install`)
+- [Node.js](https://nodejs.org/) (LTS)
+- [Rust](https://rustup.rs/)
+
+```sh
+npm install
+npx tauri dev     # run in development mode
+npx tauri build   # build mdo.app and .dmg
+```
+
+Output:
+
+- `src-tauri/target/release/bundle/macos/mdo.app`
+- `src-tauri/target/release/bundle/dmg/mdo_x.y.z_aarch64.dmg` (`x64` on Intel Macs)
+
+To build a universal binary for both Apple Silicon and Intel:
+
+```sh
+rustup target add aarch64-apple-darwin x86_64-apple-darwin
+npx tauri build --target universal-apple-darwin
+```
+
+The app is not code-signed. If macOS refuses to open it, right-click `mdo.app` and choose **Open**, or run `xattr -cr /Applications/mdo.app`.
 
 ### Release
 
-Pushing a version tag builds mdv on GitHub Actions and publishes a GitHub Release with `mdv.exe` and the installer attached.
+Pushing a version tag builds mdo on GitHub Actions and publishes a GitHub Release with `mdo.exe` and the installer attached.
 
 1. Update `version` in `src-tauri/tauri.conf.json` (and `package.json` / `src-tauri/Cargo.toml`) and commit.
 2. Tag and push:
@@ -99,9 +134,11 @@ The tag must match the version in `tauri.conf.json`, otherwise the workflow fail
 | `src/livePreview.ts` | Markdown live preview (CodeMirror decorations) |
 | `src/editor.ts` | CodeMirror setup and modes |
 | `src/menu.ts` | Menu bar / popup menus |
+| `src/platform.ts` | OS differences (paths, line endings, shortcut labels) |
 | `src-tauri/src/file_io.rs` | Reading/writing files, encoding detection |
 | `src-tauri/src/settings.rs` | Settings file and theme sync between windows |
 | `src-tauri/src/file_watch.rs` | External change detection |
+| `src-tauri/tauri.windows.conf.json` / `tauri.macos.conf.json` | Platform-specific bundle settings |
 
 ## License
 

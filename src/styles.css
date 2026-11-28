@@ -1,21 +1,22 @@
 :root {
-  --font-ui: "Segoe UI", "Yu Gothic UI", "Meiryo UI", sans-serif;
-  --font-doc: "Segoe UI", "Yu Gothic UI", "Meiryo", sans-serif;
-  --font-mono: "Cascadia Mono", "Cascadia Code", Consolas, "BIZ UDGothic", "MS Gothic", monospace;
+  /* Windows → macOS の順に候補を並べる */
+  --font-ui: "Segoe UI", "Yu Gothic UI", "Meiryo UI", -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+  --font-doc: "Segoe UI", "Yu Gothic UI", "Meiryo", -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif;
+  --font-mono: "Cascadia Mono", "Cascadia Code", Consolas, "SF Mono", Menlo, Monaco, "BIZ UDGothic", "MS Gothic", "Hiragino Sans", monospace;
   --zoom: 1;
   color-scheme: light;
 
-  --bg: #ffffff;
+  --bg: #efefef;
   --fg: #1f2328;
-  --muted: #656d76;
-  --faint: #8c959f;
-  --border: #d8dee4;
-  --chrome-bg: #f6f8fa;
+  --muted: #61676f;
+  --faint: #868d96;
+  --border: #cfd3d8;
+  --chrome-bg: #e4e6e8;
   --hover: rgba(31, 35, 40, 0.07);
   --accent: #0969da;
   --sel: #c7dcff;
   --active-line: rgba(31, 35, 40, 0.035);
-  --code-bg: #f3f5f7;
+  --code-bg: #e3e5e7;
   --inline-code-bg: rgba(175, 184, 193, 0.25);
   --quote-bar: #d0d7de;
   --search-match: rgba(255, 196, 0, 0.35);
@@ -125,6 +126,24 @@ button.icon:hover { color: var(--fg); }
 }
 .segmented button svg { width: 14px; height: 14px; }
 .segmented button.active { background: var(--bg); color: var(--fg); box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+
+/* Read Only 切替: OFF=開いた鍵「Editable」グレー文字 / ON=閉じた鍵「Read Only」
+   ON の見た目は Preview/Source の選択中と同じ（読書の邪魔にならないよう控えめに） */
+.readonly-toggle {
+  display: flex; align-items: center; gap: 5px;
+  height: 24px; padding: 0 9px; margin-right: 6px;
+  color: var(--muted); font-size: 12px;
+}
+.readonly-toggle svg { width: 14px; height: 14px; }
+.readonly-toggle .lock-closed { display: none; }
+.readonly-toggle.active { background: var(--bg); color: var(--fg); box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+.readonly-toggle.active:hover { background: var(--bg); }
+.readonly-toggle.active .lock-open { display: none; }
+.readonly-toggle.active .lock-closed { display: block; }
+
+/* Read Only: キャレットを表示しない */
+#editor .cm-readonly .cm-cursorLayer { display: none; }
+#editor .cm-readonly .cm-content { caret-color: transparent; }
 
 #btn-theme .sun { display: none; }
 [data-theme="dark"] #btn-theme .sun { display: block; }

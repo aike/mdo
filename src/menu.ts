@@ -1,4 +1,5 @@
 // HTML で描画するメニューバー / ポップアップメニュー（テーマに追従させるためネイティブメニューは使わない）
+import { formatAccel } from "./platform";
 
 export type MenuItem =
   | {
@@ -169,7 +170,7 @@ export class Menus {
       label.textContent = item.label;
       const accel = document.createElement("span");
       accel.className = "menu-accel";
-      accel.textContent = item.submenu ? "›" : (item.accel ?? "");
+      accel.textContent = item.submenu ? "›" : formatAccel(item.accel ?? "");
       row.append(check, label, accel);
       row.addEventListener("mouseenter", () => {
         this.setIndex(depth, idx);

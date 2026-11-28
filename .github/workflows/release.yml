@@ -1,7 +1,7 @@
 name: Release
 
 # バージョンタグ（例: v0.1.0）を push すると、ビルドして GitHub Release に
-# mdv.exe（ポータブル版）とインストーラーを添付する
+# mdo.exe（ポータブル版）とインストーラーを添付する
 on:
   push:
     tags: ["v*"]
@@ -46,13 +46,13 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force release | Out-Null
-          Copy-Item src-tauri/target/release/mdv.exe release/
+          Copy-Item src-tauri/target/release/mdo.exe release/
           Copy-Item src-tauri/target/release/bundle/nsis/*-setup.exe release/
           Get-ChildItem release
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          name: mdv ${{ github.ref_name }}
+          name: mdo ${{ github.ref_name }}
           files: release/*
           generate_release_notes: true

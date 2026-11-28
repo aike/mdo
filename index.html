@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>mdv</title>
+    <title>mdo</title>
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body>
@@ -11,6 +11,11 @@
       <nav id="menubar"></nav>
       <div id="filename" class="filename"><span id="dirty-dot" hidden>●</span><span id="filename-text">Untitled</span></div>
       <div class="group">
+        <button id="btn-readonly" class="readonly-toggle" aria-pressed="false">
+          <svg class="lock-open" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.75-1.4"/></svg>
+          <svg class="lock-closed" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+          <span id="readonly-label">Editable</span>
+        </button>
         <div id="mode-switch" class="segmented" hidden>
           <button id="btn-preview" title="Live Preview (Ctrl+E)">
             <svg viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>

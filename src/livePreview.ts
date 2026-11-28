@@ -30,7 +30,8 @@ type Span = { from: number; to: number };
 
 /** 記法を表示する範囲（選択範囲を含む行全体） */
 function revealSpans(state: EditorState): Span[] {
-  if (!state.field(interacted, false)) return [];
+  // 読み取り専用では常にレンダリング表示のまま
+  if (state.readOnly || !state.field(interacted, false)) return [];
   return state.selection.ranges.map((r) => ({
     from: state.doc.lineAt(r.from).from,
     to: state.doc.lineAt(r.to).to,
@@ -69,6 +70,7 @@ class CheckboxWidget extends WidgetType {
     el.addEventListener("mousedown", (e) => e.preventDefault());
     el.addEventListener("click", (e) => {
       e.preventDefault();
+      if (view.state.readOnly) return;
       const pos = view.posAtDOM(el);
       const ch = view.state.sliceDoc(pos + 1, pos + 2);
       if (ch !== " " && ch !== "x" && ch !== "X") return;
@@ -171,7 +173,8 @@ class TableWidget extends WidgetType {
         view.state.facet(previewHost).openLink(link.getAttribute("data-href")!);
         return;
       }
-      // クリックで表のソース編集に入る
+      // クリックで表のソース編集に入る（読み取り専用では何もしない）
+      if (view.state.readOnly) return;
       view.dispatch({ selection: { anchor: view.posAtDOM(wrap) }, userEvent: "select.pointer" });
       view.focus();
     });
@@ -380,6 +383,7 @@ const inlinePlugin = ViewPlugin.fromClass(
         u.selectionSet ||
         syntaxTree(u.state) !== syntaxTree(u.startState) ||
         u.state.field(interacted, false) !== u.startState.field(interacted, false) ||
+        u.state.readOnly !== u.startState.readOnly ||
         u.state.facet(previewHost) !== u.startState.facet(previewHost)
       ) {
         this.decorations = buildInline(u.view);
@@ -417,7 +421,8 @@ const tableField = StateField.define<DecorationSet>({
       tr.docChanged ||
       tr.selection ||
       syntaxTree(tr.state) !== syntaxTree(tr.startState) ||
-      tr.state.field(interacted, false) !== tr.startState.field(interacted, false)
+      tr.state.field(interacted, false) !== tr.startState.field(interacted, false) ||
+      tr.state.readOnly !== tr.startState.readOnly
     ) {
       return buildTables(tr.state);
     }
@@ -434,7 +439,7 @@ const linkClicks = EditorView.domEventHandlers({
     const el = (e.target as HTMLElement).closest("[data-href]");
     if (!el) return false;
     // レンダリング済みリンクはクリックで、ソース表示中は Ctrl+クリックで開く
-    if (el.classList.contains("cm-md-link") || e.ctrlKey) {
+    if (el.classList.contains("cm-md-link") || e.ctrlKey || e.metaKey) {
       e.preventDefault();
       view.state.facet(previewHost).openLink(el.getAttribute("data-href")!);
       return true;
