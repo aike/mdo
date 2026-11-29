@@ -16,25 +16,26 @@ mdo ― Markdown opener は 1 ウィンドウで 1 ファイルを開きます�
 - **日本語の文字コードに対応** — UTF-8（BOM あり/なし）、Shift_JIS、EUC-JP、ISO-2022-JP、UTF-16 を自動判定し、元の文字コード・改行コードのまま保存します。
 - **一般的な編集機能** — 元に戻す/やり直し、検索・置換、行へ移動、折り返し、ズーム。
 - **外部変更の検知** — 他のプログラムでファイルが変更されると自動で再読み込みします（未保存の変更がある場合は確認します）。
-- **小さく速い** — 約 4 MB。Tauri 製。
+- **小さく速い** — Windows 版は約 4 MB（`mdo.exe`）、macOS 版は約 5 MB（`mdo.app`）。Tauri 製。
 
 ## インストール
 
-[最新のリリース](https://github.com/aike/mdo/releases/latest)から次のどちらかをダウンロードします（自分でビルドする方法は後述）。
+[最新のリリース](https://github.com/aike/mdo/releases/latest)から使う OS に合ったファイルをダウンロードします（自分でビルドする方法は後述）。
 
 | ファイル | 説明 |
 |---|---|
-| `mdo.exe` | ポータブル版。好きな場所に置いてそのまま実行できます。 |
-| `mdo_x.y.z_x64-setup.exe` | インストーラー。`.md` / `.txt` の「プログラムから開く」に登録されます。 |
+| `mdo.exe` | Windows 用ポータブル版 |
+| `mdo_x.y.z_x64-setup.exe` | Windows 用インストーラー。`.md` / `.txt` の「プログラムから開く」に登録されます。 |
+| `mdo_x.y.z_aarch64.dmg` | macOS（Apple Silicon）用ディスクイメージ。開いて `mdo.app` をアプリケーションフォルダにドラッグします。 |
 
-Microsoft Edge WebView2 ランタイムが必要です（Windows 11 には標準で入っています）。
-
-macOS 版は現在配布していません。自分で `mdo.app` をビルドしてください（[macOS でのビルド](#macos-でのビルド)を参照）。
+- **Windows**: `mdo.exe` は好きな場所に置いてそのまま実行できます。Microsoft Edge WebView2 ランタイムが必要です（Windows 11 には標準で入っています）。
+- **macOS**: Apple Silicon（M1 以降）の Mac と macOS 11 以降が必要です。Intel Mac 向けは配布していません（ユニバーサルバイナリを自分でビルドすることはできます。後述）。Developer ID で署名し、Apple の公証（Notarization）を受けているので、Gatekeeper の警告なしで開けます。
 
 ## 使い方
 
 ```
-mdo.exe [ファイル]
+mdo.exe [ファイル]          # Windows
+open -a mdo [ファイル]      # macOS
 ```
 
 ウィンドウへのドラッグ＆ドロップや、エクスプローラー（macOS では Finder）で `.md` ファイルを mdo に関連付けて開くこともできます。
@@ -88,7 +89,7 @@ npx tauri build   # リリース版 exe とインストーラーを作成
 
 必要なもの:
 
-- macOS 10.15 以降
+- macOS 11 以降
 - Xcode Command Line Tools（`xcode-select --install`）
 - [Node.js](https://nodejs.org/)（LTS）
 - [Rust](https://rustup.rs/)
@@ -102,30 +103,57 @@ npx tauri build   # mdo.app と .dmg を作成
 出力先:
 
 - `src-tauri/target/release/bundle/macos/mdo.app`
-- `src-tauri/target/release/bundle/dmg/mdo_x.y.z_aarch64.dmg`（Intel Mac では `x64`）
+- `src-tauri/target/release/bundle/dmg/mdo_x.y.z_aarch64.dmg`
 
-Apple Silicon と Intel の両方で動くユニバーサルバイナリを作る場合:
+Intel Mac でも動くユニバーサルバイナリを作る場合（配布はしていません。自分で使う場合向け）:
 
 ```sh
 rustup target add aarch64-apple-darwin x86_64-apple-darwin
 npx tauri build --target universal-apple-darwin
 ```
 
-アプリはコード署名されていません。macOS に開くのを拒否された場合は、`mdo.app` を右クリックして「開く」を選ぶか、`xattr -cr /Applications/mdo.app` を実行してください。
+`npx tauri build` だけで作ったアプリは署名されていません。macOS に開くのを拒否された場合は、`mdo.app` を右クリックして「開く」を選ぶか、`xattr -cr /Applications/mdo.app` を実行してください。
+
+#### 署名・公証付きのビルド
+
+`scripts/release-mac.sh` は `mdo.app` と `.dmg` をビルドし、Developer ID での署名、Apple への公証、公証チケットの埋め込み（staple）までを行います。
+
+最初に一度だけ行う準備:
+
+1. [Apple Developer Program](https://developer.apple.com/programs/) に登録し、**Developer ID Application** 証明書をログインキーチェーンに入れます（`security find-identity -v -p codesigning` で確認できます）。
+2. [App 用パスワード](https://account.apple.com)を発行し、公証用の認証情報をキーチェーンに保存します。パスワードは入力を求められたときに打つので、シェルの履歴には残りません。Claude Code などのツール内ではなく、通常のターミナルで実行してください。
+
+   ```sh
+   xcrun notarytool store-credentials mdo-notary --apple-id <Apple ID> --team-id <Team ID>
+   ```
+
+ビルド:
+
+```sh
+scripts/release-mac.sh   # Apple Silicon の Mac で実行
+```
+
+出力先は `dist-mac/mdo_x.y.z_aarch64.dmg` です（`--universal` を付けると Intel 用のコードも含めます）。署名 ID や認証情報のプロファイル名は、環境変数 `APPLE_SIGNING_IDENTITY` / `NOTARY_PROFILE` で変更できます。
 
 ### リリース手順
 
-バージョンタグを push すると、GitHub Actions でビルドされ、`mdo.exe` とインストーラーを添付した GitHub Release が自動で作成されます。
+バージョンタグを push すると、GitHub Actions で Windows 版がビルドされ、`mdo.exe` とインストーラーを添付した GitHub Release が自動で作成されます。macOS 版のディスクイメージは手元の Mac でビルドして、同じリリースに追加します。
 
-1. `src-tauri/tauri.conf.json` の `version`（あわせて `package.json` / `src-tauri/Cargo.toml`）を更新してコミット
+1. `src-tauri/tauri.conf.json`、`package.json`、`src-tauri/Cargo.toml` の `version` を更新してコミット（ロックファイルも更新するため、`npm install` と、`src-tauri` で `cargo update -p mdo` を実行）
 2. タグを付けて push
 
    ```sh
-   git tag v0.2.0
-   git push origin v0.2.0
+   git tag v1.0.0
+   git push origin v1.0.0
    ```
 
-タグと `tauri.conf.json` のバージョンが一致しない場合、ワークフローはエラーになります。
+   タグと `tauri.conf.json` のバージョンが一致しない場合、ワークフローはエラーになります。
+3. Mac で署名済みのディスクイメージをビルドし、リリースに添付（GitHub のリリースページからアップロードするか、[GitHub CLI](https://cli.github.com/) を使用）
+
+   ```sh
+   scripts/release-mac.sh
+   gh release upload v1.0.0 dist-mac/mdo_1.0.0_aarch64.dmg
+   ```
 
 ### ディレクトリ構成
 
@@ -135,11 +163,14 @@ npx tauri build --target universal-apple-darwin
 | `src/livePreview.ts` | Markdown ライブプレビュー（CodeMirror のデコレーション） |
 | `src/editor.ts` | CodeMirror の設定と表示モード |
 | `src/menu.ts` | メニューバー / ポップアップメニュー |
+| `src/inline.ts` | 表セル用のインライン Markdown レンダラ |
+| `src/modal.ts` | アプリ内モーダルダイアログ |
 | `src/platform.ts` | OS ごとの差異（パス、改行コード、ショートカット表記） |
 | `src-tauri/src/file_io.rs` | ファイルの読み書き、文字コード判定 |
 | `src-tauri/src/settings.rs` | 設定ファイルとウィンドウ間のテーマ同期 |
 | `src-tauri/src/file_watch.rs` | 外部変更の検知 |
 | `src-tauri/tauri.windows.conf.json` / `tauri.macos.conf.json` | OS ごとのバンドル設定 |
+| `scripts/release-mac.sh` | 署名・公証付きの macOS ビルド |
 
 ## ライセンス
 

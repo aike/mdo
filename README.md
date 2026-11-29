@@ -16,25 +16,26 @@ It's meant to be just right: simpler than a text editor, more useful than a Mark
 - **Japanese encodings** — auto-detects UTF-8 (with/without BOM), Shift_JIS, EUC-JP, ISO-2022-JP and UTF-16, and saves back in the original encoding and line endings.
 - **Standard editing** — undo/redo, find & replace, go to line, word wrap, zoom.
 - **External change detection** — reloads automatically when the file is changed by another program (asks first if you have unsaved changes).
-- **Small and fast** — about 4 MB, built with Tauri.
+- **Small and fast** — about 4 MB on Windows (`mdo.exe`) and about 5 MB on macOS (`mdo.app`). Built with Tauri.
 
 ## Install
 
-Download one of the following from the [latest release](https://github.com/aike/mdo/releases/latest) (or build it yourself, see below):
+Download the file for your OS from the [latest release](https://github.com/aike/mdo/releases/latest) (or build it yourself, see below):
 
 | File | Description |
 |---|---|
-| `mdo.exe` | Portable executable. Put it anywhere and run. |
-| `mdo_x.y.z_x64-setup.exe` | Installer. Registers mdo in "Open with" for `.md` / `.txt`. |
+| `mdo.exe` | Windows portable executable. |
+| `mdo_x.y.z_x64-setup.exe` | Windows installer. Registers mdo in "Open with" for `.md` / `.txt`. |
+| `mdo_x.y.z_aarch64.dmg` | macOS disk image for Apple Silicon. Open it and drag `mdo.app` to Applications. |
 
-Requires the Microsoft Edge WebView2 Runtime, which is preinstalled on Windows 11.
-
-macOS builds are not published yet; build `mdo.app` yourself (see [Build on macOS](#build-on-macos)).
+- **Windows**: `mdo.exe` is portable — put it anywhere and run. Requires the Microsoft Edge WebView2 Runtime, which is preinstalled on Windows 11.
+- **macOS**: requires an Apple Silicon Mac (M1 or later) with macOS 11 or later. Intel Macs are not supported by the release builds (you can still build a universal binary yourself, see below). The app is signed with a Developer ID and notarized by Apple, so it opens without Gatekeeper warnings.
 
 ## Usage
 
 ```
-mdo.exe [file]
+mdo.exe [file]          # Windows
+open -a mdo [file]      # macOS
 ```
 
 You can also drag and drop files onto the window, or associate `.md` files with mdo in Explorer (Finder on macOS).
@@ -88,7 +89,7 @@ Output:
 
 Requirements:
 
-- macOS 10.15 or later
+- macOS 11 or later
 - Xcode Command Line Tools (`xcode-select --install`)
 - [Node.js](https://nodejs.org/) (LTS)
 - [Rust](https://rustup.rs/)
@@ -102,30 +103,57 @@ npx tauri build   # build mdo.app and .dmg
 Output:
 
 - `src-tauri/target/release/bundle/macos/mdo.app`
-- `src-tauri/target/release/bundle/dmg/mdo_x.y.z_aarch64.dmg` (`x64` on Intel Macs)
+- `src-tauri/target/release/bundle/dmg/mdo_x.y.z_aarch64.dmg`
 
-To build a universal binary for both Apple Silicon and Intel:
+To build a universal binary that also runs on Intel Macs (not distributed, for your own use):
 
 ```sh
 rustup target add aarch64-apple-darwin x86_64-apple-darwin
 npx tauri build --target universal-apple-darwin
 ```
 
-The app is not code-signed. If macOS refuses to open it, right-click `mdo.app` and choose **Open**, or run `xattr -cr /Applications/mdo.app`.
+A plain `npx tauri build` produces an unsigned app. If macOS refuses to open it, right-click `mdo.app` and choose **Open**, or run `xattr -cr /Applications/mdo.app`.
+
+#### Signed and notarized build
+
+`scripts/release-mac.sh` builds `mdo.app` and a `.dmg`, signs both with your Developer ID, notarizes them with Apple and staples the tickets.
+
+One-time setup:
+
+1. Join the [Apple Developer Program](https://developer.apple.com/programs/) and install a **Developer ID Application** certificate in your login keychain (check with `security find-identity -v -p codesigning`).
+2. Create an [app-specific password](https://account.apple.com) and store notarization credentials in the keychain. Run this in a regular terminal; it prompts for the password so it never appears in your shell history:
+
+   ```sh
+   xcrun notarytool store-credentials mdo-notary --apple-id <Apple ID> --team-id <Team ID>
+   ```
+
+Then:
+
+```sh
+scripts/release-mac.sh   # run on an Apple Silicon Mac
+```
+
+Output: `dist-mac/mdo_x.y.z_aarch64.dmg` (pass `--universal` to also include Intel code). Override the identity or profile with the `APPLE_SIGNING_IDENTITY` / `NOTARY_PROFILE` environment variables.
 
 ### Release
 
-Pushing a version tag builds mdo on GitHub Actions and publishes a GitHub Release with `mdo.exe` and the installer attached.
+Pushing a version tag builds the Windows version on GitHub Actions and publishes a GitHub Release with `mdo.exe` and the installer attached. The macOS disk image is built locally and added to the same release.
 
-1. Update `version` in `src-tauri/tauri.conf.json` (and `package.json` / `src-tauri/Cargo.toml`) and commit.
+1. Update `version` in `src-tauri/tauri.conf.json`, `package.json` and `src-tauri/Cargo.toml` (also run `npm install` and `cargo update -p mdo` in `src-tauri` to refresh the lock files) and commit.
 2. Tag and push:
 
    ```sh
-   git tag v0.2.0
-   git push origin v0.2.0
+   git tag v1.0.0
+   git push origin v1.0.0
    ```
 
-The tag must match the version in `tauri.conf.json`, otherwise the workflow fails.
+   The tag must match the version in `tauri.conf.json`, otherwise the workflow fails.
+3. On a Mac, build the signed disk image and attach it to the release (on the GitHub release page, or with the [GitHub CLI](https://cli.github.com/)):
+
+   ```sh
+   scripts/release-mac.sh
+   gh release upload v1.0.0 dist-mac/mdo_1.0.0_aarch64.dmg
+   ```
 
 ### Project layout
 
@@ -135,11 +163,14 @@ The tag must match the version in `tauri.conf.json`, otherwise the workflow fail
 | `src/livePreview.ts` | Markdown live preview (CodeMirror decorations) |
 | `src/editor.ts` | CodeMirror setup and modes |
 | `src/menu.ts` | Menu bar / popup menus |
+| `src/inline.ts` | Inline Markdown renderer for table cells |
+| `src/modal.ts` | In-app modal dialogs |
 | `src/platform.ts` | OS differences (paths, line endings, shortcut labels) |
 | `src-tauri/src/file_io.rs` | Reading/writing files, encoding detection |
 | `src-tauri/src/settings.rs` | Settings file and theme sync between windows |
 | `src-tauri/src/file_watch.rs` | External change detection |
 | `src-tauri/tauri.windows.conf.json` / `tauri.macos.conf.json` | Platform-specific bundle settings |
+| `scripts/release-mac.sh` | Signed and notarized macOS build |
 
 ## License
 

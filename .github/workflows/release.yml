@@ -1,6 +1,6 @@
 name: Release
 
-# バージョンタグ（例: v0.1.0）を push すると、ビルドして GitHub Release に
+# バージョンタグ（例: v1.0.0）を push すると、ビルドして GitHub Release に
 # mdo.exe（ポータブル版）とインストーラーを添付する
 on:
   push:

@@ -4,6 +4,10 @@
 # Usage:
 #   scripts/release-mac.sh [--universal]
 #
+# Builds for Apple Silicon (arm64) by default; must be run on an Apple Silicon Mac.
+# --universal additionally includes Intel (x86_64) code. Intel Macs are not
+# officially distributed, so this is only for local use.
+#
 # Prerequisites (one time):
 #   - A "Developer ID Application" certificate in the login keychain
 #   - Notarization credentials stored in the keychain:
@@ -71,7 +75,11 @@ if [ "$UNIVERSAL" -eq 1 ]; then
 else
   TARGET_ARGS=()
   BUNDLE_DIR="src-tauri/target/release/bundle"
-  case "$(uname -m)" in arm64) ARCH="aarch64" ;; *) ARCH="x64" ;; esac
+  if [ "$(uname -m)" != "arm64" ]; then
+    echo "error: run this on an Apple Silicon Mac (or pass --universal)" >&2
+    exit 1
+  fi
+  ARCH="aarch64"
 fi
 APP="$BUNDLE_DIR/macos/mdo.app"
 OUT_DIR="$ROOT/dist-mac"
