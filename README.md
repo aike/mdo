@@ -18,7 +18,7 @@ It's meant to be just right: simpler than a text editor, more useful than a Mark
 - **Japanese encodings** — auto-detects UTF-8 (with/without BOM), Shift_JIS, EUC-JP, ISO-2022-JP and UTF-16, and saves back in the original encoding and line endings.
 - **Standard editing** — undo/redo, find & replace, go to line, word wrap, zoom.
 - **External change detection** — reloads automatically when the file is changed by another program (asks first if you have unsaved changes).
-- **Small and fast** — about 4 MB on Windows (`mdo.exe`) and about 5 MB on macOS (`mdo.app`). Built with Tauri.
+- **Small and fast** — about 5 MB, built with Tauri.
 
 ## Install
 
