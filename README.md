@@ -7,6 +7,8 @@ A simple text viewer you can also edit — for Windows and macOS.
 mdo — Markdown opener — opens one file per window. There are no tabs and no folder explorer: each file you open gets its own lightweight window. Markdown files are shown as a rendered preview that you can edit in place.
 It's meant to be just right: simpler than a text editor, more useful than a Markdown viewer.
 
+![mdo showing a Markdown file in the live preview](ss.png)
+
 ## Features
 
 - **Markdown live preview editing** — headings, emphasis, links, lists, task lists, quotes, code blocks (syntax highlighted), tables and images are rendered inline. Only the line under the cursor shows its Markdown syntax, so you can edit while staying in the preview. The source text is never rewritten.
