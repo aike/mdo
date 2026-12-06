@@ -81,11 +81,12 @@ function resolveLocal(href: string): string | null {
   return normalizePath(p);
 }
 
-const IMAGE_RE = /\.(jpe?g|png|gif|webp)$/i;
+// SVG は <img> として読み込むのでスクリプトや外部リソースは実行・取得されない
+const IMAGE_RE = /\.(jpe?g|png|gif|webp|svg|bmp)$/i;
 
 /**
  * 画像（Markdown の ![]() と HTML の <img>）の src を表示用 URL に解決する。安全と表示速度のため、
- * 開いているファイルと同じフォルダかその配下にある jpg / png / gif / webp の相対パスだけを許可する。
+ * 開いているファイルと同じフォルダかその配下にある jpg / png / gif / webp / svg / bmp の相対パスだけを許可する。
  * 外部 URL（開いたことが相手に伝わる）や UNC パス（Windows の認証情報が送られる）は読み込まない。
  */
 function resolveImage(src: string): string | null {

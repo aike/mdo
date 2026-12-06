@@ -131,7 +131,7 @@ class ImageWidget extends WidgetType {
     if (!this.url) {
       wrap.classList.add("broken");
       wrap.textContent = `🖼 ${this.alt || this.src}`;
-      wrap.title = `${this.src}\nNot loaded: only JPEG / PNG / GIF / WebP images in this document's folder or below are shown.`;
+      wrap.title = `${this.src}\nNot loaded: only JPEG / PNG / GIF / WebP / SVG / BMP images in this document's folder or below are shown.`;
       return wrap;
     }
     const img = document.createElement("img");
