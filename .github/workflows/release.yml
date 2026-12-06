@@ -1,7 +1,8 @@
 name: Release
 
 # バージョンタグ（例: v1.0.0）を push すると、ビルドして GitHub Release に
-# mdo.exe（ポータブル版）とインストーラーを添付する
+# mdo.exe（ポータブル版）とインストーラーを添付する。
+# リリースノートは CHANGELOG.md の該当バージョンの節から作る
 on:
   push:
     tags: ["v*"]
@@ -24,6 +25,32 @@ jobs:
             Write-Error "Tag $tag does not match version $version in src-tauri/tauri.conf.json"
             exit 1
           }
+
+      # CHANGELOG.md の「## [x.y.z]」の節をリリースノートにする（節がなければエラー）
+      - name: Extract release notes from CHANGELOG.md
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}".TrimStart("v")
+          $lines = @(Get-Content CHANGELOG.md -Encoding utf8)
+          $start = -1
+          for ($i = 0; $i -lt $lines.Count; $i++) {
+            if ($lines[$i] -match "^## \[$([regex]::Escape($version))\]") { $start = $i; break }
+          }
+          if ($start -lt 0) {
+            Write-Error "CHANGELOG.md has no section for $version (expected a heading like '## [$version] - YYYY-MM-DD')"
+            exit 1
+          }
+          $end = $lines.Count
+          for ($i = $start + 1; $i -lt $lines.Count; $i++) {
+            if ($lines[$i] -match '^## ') { $end = $i; break }
+          }
+          $body = if ($end -gt $start + 1) { ($lines[($start + 1)..($end - 1)] -join "`n").Trim() } else { "" }
+          if (-not $body) {
+            Write-Error "The section for $version in CHANGELOG.md is empty"
+            exit 1
+          }
+          Set-Content release-notes.md $body -Encoding utf8
+          Get-Content release-notes.md
 
       - uses: actions/setup-node@v4
         with:
@@ -55,4 +82,4 @@ jobs:
         with:
           name: mdo ${{ github.ref_name }}
           files: release/*
-          generate_release_notes: true
+          body_path: release-notes.md

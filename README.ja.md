@@ -141,7 +141,7 @@ scripts/release-mac.sh   # Apple Silicon の Mac で実行
 
 バージョンタグを push すると、GitHub Actions で Windows 版がビルドされ、`mdo.exe` とインストーラーを添付した GitHub Release が自動で作成されます。macOS 版のディスクイメージは手元の Mac でビルドして、同じリリースに追加します。
 
-1. `src-tauri/tauri.conf.json`、`package.json`、`src-tauri/Cargo.toml` の `version` を更新してコミット（ロックファイルも更新するため、`npm install` と、`src-tauri` で `cargo update -p mdo` を実行）
+1. `src-tauri/tauri.conf.json`、`package.json`、`src-tauri/Cargo.toml` の `version` を更新（ロックファイルも更新するため、`npm install` と、`src-tauri` で `cargo update -p mdo` を実行）。`CHANGELOG.md` の `## [Unreleased]` を `## [x.y.z] - YYYY-MM-DD` に書き換え（その上に空の `## [Unreleased]` を追加）てコミット
 2. タグを付けて push
 
    ```sh
@@ -149,7 +149,7 @@ scripts/release-mac.sh   # Apple Silicon の Mac で実行
    git push origin v1.0.0
    ```
 
-   タグと `tauri.conf.json` のバージョンが一致しない場合、ワークフローはエラーになります。
+   タグと `tauri.conf.json` のバージョンが一致しない場合、ワークフローはエラーになります。リリースノートには `CHANGELOG.md` の該当バージョンの節が使われ、その節がない・空の場合もエラーになります。
 3. Mac で署名済みのディスクイメージをビルドし、リリースに添付（GitHub のリリースページからアップロードするか、[GitHub CLI](https://cli.github.com/) を使用）
 
    ```sh
@@ -171,8 +171,11 @@ scripts/release-mac.sh   # Apple Silicon の Mac で実行
 | `src-tauri/src/file_io.rs` | ファイルの読み書き、文字コード判定 |
 | `src-tauri/src/settings.rs` | 設定ファイルとウィンドウ間のテーマ同期 |
 | `src-tauri/src/file_watch.rs` | 外部変更の検知 |
+| `src-tauri/src/instances.rs` | 同じファイルを開いているウィンドウの検出と前面表示 |
+| `src-tauri/src/recent.rs` | 全ウィンドウで共有する Open Recent の一覧 |
 | `src-tauri/tauri.windows.conf.json` / `tauri.macos.conf.json` | OS ごとのバンドル設定 |
 | `scripts/release-mac.sh` | 署名・公証付きの macOS ビルド |
+| `CHANGELOG.md` | 変更履歴（GitHub Release のリリースノートにも使用） |
 
 ## ライセンス
 

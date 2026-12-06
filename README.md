@@ -141,7 +141,7 @@ Output: `dist-mac/mdo_x.y.z_aarch64.dmg` (pass `--universal` to also include Int
 
 Pushing a version tag builds the Windows version on GitHub Actions and publishes a GitHub Release with `mdo.exe` and the installer attached. The macOS disk image is built locally and added to the same release.
 
-1. Update `version` in `src-tauri/tauri.conf.json`, `package.json` and `src-tauri/Cargo.toml` (also run `npm install` and `cargo update -p mdo` in `src-tauri` to refresh the lock files) and commit.
+1. Update `version` in `src-tauri/tauri.conf.json`, `package.json` and `src-tauri/Cargo.toml` (also run `npm install` and `cargo update -p mdo` in `src-tauri` to refresh the lock files). In `CHANGELOG.md`, rename the `## [Unreleased]` section to `## [x.y.z] - YYYY-MM-DD` (and add a new empty `## [Unreleased]` above it). Commit.
 2. Tag and push:
 
    ```sh
@@ -149,7 +149,7 @@ Pushing a version tag builds the Windows version on GitHub Actions and publishes
    git push origin v1.0.0
    ```
 
-   The tag must match the version in `tauri.conf.json`, otherwise the workflow fails.
+   The tag must match the version in `tauri.conf.json`, otherwise the workflow fails. The release notes are taken from the matching section of `CHANGELOG.md`; the workflow also fails if that section is missing or empty.
 3. On a Mac, build the signed disk image and attach it to the release (on the GitHub release page, or with the [GitHub CLI](https://cli.github.com/)):
 
    ```sh
@@ -171,8 +171,11 @@ Pushing a version tag builds the Windows version on GitHub Actions and publishes
 | `src-tauri/src/file_io.rs` | Reading/writing files, encoding detection |
 | `src-tauri/src/settings.rs` | Settings file and theme sync between windows |
 | `src-tauri/src/file_watch.rs` | External change detection |
+| `src-tauri/src/instances.rs` | Finding the window that already has a file open and bringing it to the front |
+| `src-tauri/src/recent.rs` | Open Recent list shared by all windows |
 | `src-tauri/tauri.windows.conf.json` / `tauri.macos.conf.json` | Platform-specific bundle settings |
 | `scripts/release-mac.sh` | Signed and notarized macOS build |
+| `CHANGELOG.md` | Change history (also used as the GitHub Release notes) |
 
 ## License
 
