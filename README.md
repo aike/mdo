@@ -11,7 +11,7 @@ It's meant to be just right: simpler than a text editor, more useful than a Mark
 
 ## Features
 
-- **Markdown live preview editing** — headings, emphasis, links, lists, task lists, quotes, code blocks (syntax highlighted), tables and images are rendered inline. Only the line under the cursor shows its Markdown syntax, so you can edit while staying in the preview. The source text is never rewritten.
+- **Markdown live preview editing** — headings, emphasis, links, lists, task lists, quotes, code blocks (syntax highlighted), tables and images are rendered inline. Only the line under the cursor shows its Markdown syntax, so you can edit while staying in the preview. The source text is never rewritten. HTML `<img>` tags are shown too. For safety, images (both `![]()` and `<img>`) are loaded only from JPEG / PNG / GIF / WebP files in the same folder as the document or below it; remote URLs and absolute paths are not loaded.
 - **Preview / Source toggle** — switch to plain Markdown source with line numbers at any time (`Ctrl+E`).
 - **One window per file** — opening another file starts a new instance.
 - **Dark / Light theme** — one click (or `Ctrl+Shift+L`). The choice is saved and applied to every open window immediately.

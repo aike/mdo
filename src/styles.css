@@ -349,6 +349,10 @@ body.show-mnemonics .menubar-item u { text-decoration: underline; }
 .mode-live .cm-md-image img { max-width: 100%; border-radius: 4px; display: block; }
 .mode-live .cm-md-image.broken { color: var(--faint); font-size: .9em; border: 1px dashed var(--border); padding: 2px 8px; border-radius: 4px; }
 .mode-live .cm-md-image-after { display: block; margin: 4px 0; }
+.mode-live .cm-md-image img[style*="height"] { object-fit: contain; }
+.mode-live .cm-md-html-center { text-align: center; }
+.mode-live .cm-md-html-center .cm-md-image-after { margin-left: auto; margin-right: auto; width: fit-content; }
+.mode-live .cm-md-html-hidden { font-size: .6em; line-height: 1; }
 
 .mode-live .cm-md-table-wrap { margin: 4px 32px 8px; overflow-x: auto; cursor: text; }
 .mode-live .cm-md-table { border-collapse: collapse; font-size: .95em; line-height: 1.5; }

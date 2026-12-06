@@ -81,6 +81,29 @@ function resolveLocal(href: string): string | null {
   return normalizePath(p);
 }
 
+const IMAGE_RE = /\.(jpe?g|png|gif|webp)$/i;
+
+/**
+ * 画像（Markdown の ![]() と HTML の <img>）の src を表示用 URL に解決する。安全と表示速度のため、
+ * 開いているファイルと同じフォルダかその配下にある jpg / png / gif / webp の相対パスだけを許可する。
+ * 外部 URL（開いたことが相手に伝わる）や UNC パス（Windows の認証情報が送られる）は読み込まない。
+ */
+function resolveImage(src: string): string | null {
+  if (!doc.path) return null;
+  let p = src.trim();
+  try { p = decodeURI(p); } catch { return null; }
+  p = p.replace(/[?#].*$/, "");
+  // スキーム付き（http:, file:, data: など）・絶対パス・ドライブ指定は不可
+  if (!p || /^[a-z][a-z0-9+.-]*:/i.test(p) || /^[\\/]/.test(p)) return null;
+  if (!IMAGE_RE.test(p)) return null;
+  const sep = IS_WIN ? "\\" : "/";
+  let base = normalizePath(dirName(doc.path) || sep);
+  if (!base.endsWith(sep)) base += sep;
+  const full = normalizePath(base + p);
+  const inside = IS_WIN ? full.toLowerCase().startsWith(base.toLowerCase()) : full.startsWith(base);
+  return inside ? convertFileSrc(full) : null;
+}
+
 const modeFor = (path: string | null): Mode =>
   // ファイル指定なし（New Window / exe を直接起動）は常に Source モード
   !path ? "md-source" : !MD_RE.test(path) ? "text" : preferSource ? "md-source" : "md-live";
@@ -92,11 +115,7 @@ const displayName = () => (doc.path ? fileName(doc.path) : "Untitled");
 const editor = new Editor({
   parent: $("editor"),
   host: {
-    resolveSrc(src) {
-      if (/^(https?:|data:|blob:)/i.test(src)) return src;
-      const p = resolveLocal(src);
-      return p ? convertFileSrc(p) : src;
-    },
+    resolveImage,
     openLink: (href) => void openLink(href),
   },
   onUpdate(u) {
