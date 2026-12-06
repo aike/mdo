@@ -262,6 +262,8 @@ async function loadPath(path: string, encoding?: string, keepPosition = false): 
 
 /** Reuse this window if it is empty, otherwise open in a new instance */
 async function openSmart(path: string) {
+  // 同じファイルを開いているウィンドウがあれば、それを前面に出すだけ
+  if (await invoke<boolean>("focus_existing", { path }).catch(() => false)) return;
   const reusable = !doc.path && !isDirty() && view.state.doc.length === 0;
   if (reusable) await loadPath(path);
   else await invoke("open_new_instance", { path });

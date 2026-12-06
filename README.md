@@ -13,7 +13,7 @@ It's meant to be just right: simpler than a text editor, more useful than a Mark
 
 - **Markdown live preview editing** — headings, emphasis, links, lists, task lists, quotes, code blocks (syntax highlighted), tables and images are rendered inline. Only the line under the cursor shows its Markdown syntax, so you can edit while staying in the preview. The source text is never rewritten. HTML `<img>` tags are shown too. For safety, images (both `![]()` and `<img>`) are loaded only from JPEG / PNG / GIF / WebP / SVG / BMP files in the same folder as the document or below it; remote URLs and absolute paths are not loaded.
 - **Preview / Source toggle** — switch to plain Markdown source with line numbers at any time (`Ctrl+E`).
-- **One window per file** — opening another file starts a new instance.
+- **One window per file** — opening another file starts a new instance. If the file is already open, its window is brought to the front instead.
 - **Dark / Light theme** — one click (or `Ctrl+Shift+L`). The choice is saved and applied to every open window immediately.
 - **Japanese encodings** — auto-detects UTF-8 (with/without BOM), Shift_JIS, EUC-JP, ISO-2022-JP and UTF-16, and saves back in the original encoding and line endings.
 - **Standard editing** — undo/redo, find & replace, go to line, word wrap, zoom.

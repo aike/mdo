@@ -2,6 +2,7 @@
 
 mod file_io;
 mod file_watch;
+mod instances;
 mod settings;
 
 use std::path::PathBuf;
@@ -40,8 +41,12 @@ fn take_pending_opens(state: tauri::State<Mutex<PendingOpens>>) -> Vec<String> {
 }
 
 /// 自分自身を別プロセスとして起動する（1ウィンドウ = 1ファイル）
+/// 同じファイルを開いているウィンドウがあれば、新しく起動せずにそれを前面に出す
 #[tauri::command]
-fn open_new_instance(path: Option<String>) -> Result<(), String> {
+fn open_new_instance(app: tauri::AppHandle, path: Option<String>) -> Result<(), String> {
+    if path.as_deref().is_some_and(|p| instances::focus_existing_window(&app, p)) {
+        return Ok(());
+    }
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let mut cmd = std::process::Command::new(exe);
     cmd.env(CASCADE_ENV, "1");
@@ -61,6 +66,7 @@ fn main() {
         .map(|p| std::path::absolute(&p).unwrap_or(p))
         .map(|p| p.to_string_lossy().into_owned());
 
+    let initial_for_setup = initial.clone();
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
@@ -77,14 +83,24 @@ fn main() {
         })
         .manage(Mutex::new(PendingOpens::default()))
         .manage(file_watch::FileWatch::default())
-        .setup(|app| {
-            settings::start_watch(app.handle())?;
+        .setup(move |app| {
+            let handle = app.handle();
+            // Windows のダブルクリック等: 同じファイルを開いているウィンドウがあれば前面に出して終了
+            if let Some(p) = &initial_for_setup {
+                if instances::focus_existing_window(handle, p) {
+                    std::process::exit(0);
+                }
+            }
+            // フロントの読み込みを待たずに登録し、続けて開かれた場合の重複を防ぐ
+            instances::register(handle, initial_for_setup.as_deref());
+            settings::start_watch(handle)?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             launch_info,
             take_pending_opens,
             open_new_instance,
+            instances::focus_existing,
             file_io::read_text_file,
             file_io::write_text_file,
             file_watch::watch_file,
@@ -94,9 +110,12 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("error while building mdo");
 
-    app.run(|_app, _event| {
+    app.run(|app, event| {
+        if matches!(event, tauri::RunEvent::Exit) {
+            instances::unregister(app);
+        }
         #[cfg(target_os = "macos")]
-        macos::handle_run_event(_app, _event);
+        macos::handle_run_event(app, event);
     });
 }
 

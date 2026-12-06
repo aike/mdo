@@ -13,6 +13,8 @@ pub fn watch_file(
     state: tauri::State<FileWatch>,
     path: Option<String>,
 ) -> Result<(), String> {
+    // 開いているファイルが変わるたびに呼ばれるので、ここで台帳も更新する（開く・名前を付けて保存）
+    crate::instances::register(&app, path.as_deref());
     let mut slot = state.0.lock().unwrap();
     *slot = None;
     let Some(path) = path else { return Ok(()) };
