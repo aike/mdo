@@ -7,6 +7,8 @@ When a version tag is pushed, the section for that version is used as the GitHub
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-06
+
 ### Added
 
 - **Open Recent** in the File menu. Up to 10 recently opened files, shared by all windows.
