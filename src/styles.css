@@ -180,6 +180,7 @@ body.show-mnemonics .menubar-item u { text-decoration: underline; }
   border: 1px solid var(--border); border-radius: 6px;
   box-shadow: 0 8px 24px rgba(0,0,0,.28);
   font-size: 12.5px; user-select: none;
+  max-width: calc(100vw - 8px);
 }
 .menu-item {
   display: flex; align-items: center;
@@ -191,7 +192,7 @@ body.show-mnemonics .menubar-item u { text-decoration: underline; }
 .menu-item.disabled { color: var(--faint); }
 .menu-item.disabled.active { background: var(--hover); color: var(--faint); }
 .menu-check { width: 22px; text-align: center; flex: none; }
-.menu-label { flex: 1; padding-right: 28px; }
+.menu-label { flex: 1; min-width: 0; padding-right: 28px; overflow: hidden; text-overflow: ellipsis; }
 .menu-accel { color: var(--muted); font-size: 12px; }
 .menu-sep { height: 1px; margin: 4px 6px; background: var(--border); }
 

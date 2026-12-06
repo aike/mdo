@@ -16,7 +16,7 @@ It's meant to be just right: simpler than a text editor, more useful than a Mark
 - **One window per file** — opening another file starts a new instance. If the file is already open, its window is brought to the front instead.
 - **Dark / Light theme** — one click (or `Ctrl+Shift+L`). The choice is saved and applied to every open window immediately.
 - **Japanese encodings** — auto-detects UTF-8 (with/without BOM), Shift_JIS, EUC-JP, ISO-2022-JP and UTF-16, and saves back in the original encoding and line endings.
-- **Standard editing** — undo/redo, find & replace, go to line, word wrap, zoom.
+- **Standard editing** — undo/redo, find & replace, go to line, word wrap, zoom, Open Recent (shared by all windows).
 - **External change detection** — reloads automatically when the file is changed by another program (asks first if you have unsaved changes).
 - **Small and fast** — about 5 MB, built with Tauri.
 

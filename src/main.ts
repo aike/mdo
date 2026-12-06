@@ -256,8 +256,51 @@ async function loadPath(path: string, encoding?: string, keepPosition = false): 
     setStatus(`Some bytes could not be decoded as ${f.encoding}. Try Edit > Encoding > Reopen with Encoding.`, "warn", 0);
   }
   invoke("watch_file", { path }).catch((e) => setStatus(`Could not watch the file: ${e}`, "warn"));
+  if (exists && !keepPosition) addRecent(path);
   updateChrome();
   return true;
+}
+
+// ---------------------------------------------------------------- open recent
+
+/** 最近開いたファイル（新しい順）。全インスタンスで共有し、変更は recent-changed で届く */
+let recentFiles: string[] = [];
+
+function addRecent(path: string) {
+  invoke<string[]>("add_recent", { path }).then((l) => (recentFiles = l)).catch(() => {});
+}
+
+async function openRecent(path: string) {
+  if (!(await invoke<boolean>("file_exists", { path }).catch(() => false))) {
+    await message(`The file could not be found and will be removed from the list.\n${path}`, { title: APP, kind: "warning" });
+    recentFiles = await invoke<string[]>("remove_recent", { path }).catch(() => recentFiles.filter((p) => p !== path));
+    return;
+  }
+  await openSmart(path);
+}
+
+/** 長いフォルダパスは中央を省略する */
+function shortDir(path: string, max = 48): string {
+  const d = dirName(path);
+  return d.length <= max ? d : d.slice(0, 18) + "…" + d.slice(d.length - (max - 19));
+}
+
+function recentMenu(): MenuItem[] {
+  if (!recentFiles.length) return [{ label: "No Recent Files", disabled: true }];
+  return [
+    ...recentFiles.map((p): MenuItem => ({
+      label: `${fileName(p)}  —  ${shortDir(p)}`,
+      action: () => void openRecent(p),
+    })),
+    "separator",
+    {
+      label: "Clear Recent Files",
+      action: () => {
+        recentFiles = [];
+        invoke("clear_recent").catch(() => {});
+      },
+    },
+  ];
 }
 
 /** Reuse this window if it is empty, otherwise open in a new instance */
@@ -325,6 +368,7 @@ async function save(saveAs = false): Promise<boolean> {
     if ((mode === "text") !== (editor.currentMode === "text")) editor.setMode(mode);
     editor.refreshHost();
     invoke("watch_file", { path }).catch(() => {});
+    addRecent(path);
   }
   setStatus("Saved");
   updateChrome();
@@ -585,6 +629,7 @@ const menus = new Menus(
       items: () => [
         { label: "New Window", accel: "Ctrl+N", action: newWindow },
         { label: "Open...", accel: "Ctrl+O", action: () => void openFiles() },
+        { label: "Open Recent", submenu: recentMenu() },
         "separator",
         { label: "Save", accel: "Ctrl+S", disabled: editor.readOnly, action: () => void save() },
         { label: "Save As...", accel: "Ctrl+Shift+S", action: () => void save(true) },
@@ -766,6 +811,7 @@ async function bindTauri() {
   await listen<Settings>("settings-changed", (e) => {
     if (e.payload.theme !== themeSetting) applyTheme(e.payload.theme);
   });
+  await listen<string[]>("recent-changed", (e) => (recentFiles = e.payload));
   await listen("file-changed", () => {
     clearTimeout(changeTimer);
     changeTimer = window.setTimeout(() => void checkExternalChange(), 300);
@@ -799,6 +845,7 @@ async function init() {
   bindUi();
   const settings = await invoke<Settings>("get_settings").catch((): Settings => ({ theme: null }));
   applyTheme(settings.theme);
+  recentFiles = await invoke<string[]>("get_recent").catch(() => []);
   const launch = await invoke<LaunchInfo>("launch_info");
   if (launch.path) await loadPath(launch.path);
   else {

@@ -46,7 +46,7 @@ pub fn set_theme(app: AppHandle, theme: String) -> Result<(), String> {
     std::fs::rename(&tmp, &path).map_err(|e| e.to_string())
 }
 
-/// 設定ファイルを監視し、変更されたら全インスタンスへ通知（テーマの即時同期）
+/// 設定ファイルを監視し、変更されたら全インスタンスへ通知（テーマ・Open Recent の即時同期）
 pub fn start_watch(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let path = settings_path(app)?;
     let dir = path.parent().unwrap().to_path_buf();
@@ -54,14 +54,15 @@ pub fn start_watch(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let handle = app.clone();
     let mut watcher = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
         let Ok(ev) = res else { return };
-        if ev
-            .paths
-            .iter()
-            .any(|p| p.file_name().is_some_and(|n| n == FILE_NAME))
-        {
+        let touched = |name: &str| ev.paths.iter().any(|p| p.file_name().is_some_and(|n| n == name));
+        if touched(FILE_NAME) {
             if let Some(s) = load(&handle) {
                 let _ = handle.emit("settings-changed", s);
             }
+        }
+        // Open Recent の一覧も同じフォルダにあるので、ここで全インスタンスへ通知する
+        if touched(crate::recent::FILE_NAME) {
+            let _ = handle.emit("recent-changed", crate::recent::load(&handle));
         }
     })?;
     watcher.watch(&dir, RecursiveMode::NonRecursive)?;

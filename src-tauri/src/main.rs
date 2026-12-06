@@ -3,6 +3,7 @@
 mod file_io;
 mod file_watch;
 mod instances;
+mod recent;
 mod settings;
 
 use std::path::PathBuf;
@@ -106,6 +107,11 @@ fn main() {
             file_watch::watch_file,
             settings::get_settings,
             settings::set_theme,
+            recent::get_recent,
+            recent::add_recent,
+            recent::remove_recent,
+            recent::clear_recent,
+            recent::file_exists,
         ])
         .build(tauri::generate_context!())
         .expect("error while building mdo");
